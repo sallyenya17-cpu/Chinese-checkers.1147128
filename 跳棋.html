@@ -1,0 +1,1423 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>跳棋</title>
+  <style>
+    /* =========================================
+       莫蘭迪藍色系與全域變數設定
+       ========================================= */
+    :root {
+      --bg-page: #E6ECF0;           /* 柔和霧藍背景 */
+      --bg-card: #F5F7F9;           /* 主卡片底色 */
+      --board-bg: #DCE6EF;          /* 棋盤底色 */
+      --board-border: #8CA2B7;      /* 棋盤外框線 */
+      --grid-line: #B5C5D4;         /* 棋盤連線色 */
+      --hole-fill: #FAFBFD;         /* 空棋洞底色 */
+      --hole-stroke: #8A9FB4;       /* 空棋洞框線 */
+      --primary: #5B768E;           /* 主按鈕莫蘭迪深藍 */
+      --primary-hover: #4A6277;
+      --text-main: #2F3E4E;         /* 主要深灰藍文字 */
+      --text-muted: #687B8C;        /* 輔助說明文字 */
+      --shadow-soft: 0 8px 24px rgba(47, 62, 78, 0.08);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 580px;
+      background: var(--bg-card);
+      border-radius: 20px;
+      box-shadow: var(--shadow-soft);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    /* =========================================
+       頂部標題、重置、人數切換與開始遊戲按鈕
+       ========================================= */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .title-group h1 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: var(--text-main);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .header-reset-btn {
+      border: 1px solid #C6D3DF;
+      border-radius: 12px;
+      background: #E1E8EF;
+      color: var(--text-main);
+      font-size: 0.85rem;
+      font-weight: 600;
+      padding: 7px 11px;
+      cursor: pointer;
+      transition: background-color 0.2s ease, opacity 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .header-reset-btn:hover:not(:disabled) {
+      background: #D4DEE8;
+    }
+
+    .header-reset-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .seg-group {
+      display: flex;
+      background: #DDE5ED;
+      border-radius: 12px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 6px 9px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: background-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
+    }
+
+    .seg-btn.active {
+      background: var(--primary);
+      color: #FFFFFF;
+    }
+
+    .seg-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .header-start-btn {
+      border: none;
+      border-radius: 12px;
+      background: var(--primary);
+      color: #FFFFFF;
+      font-size: 0.85rem;
+      font-weight: 700;
+      padding: 8px 13px;
+      cursor: pointer;
+      transition: background-color 0.2s ease, opacity 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .header-start-btn:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    .header-start-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    /* =========================================
+       各席位（獨立分開的 真人 / 電腦 按鈕）與進營進度
+       ========================================= */
+    .seats-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+      gap: 8px;
+    }
+
+    .seat-card {
+      background: #EBF0F5;
+      border: 1.5px solid transparent;
+      border-radius: 12px;
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .seat-card.active-turn {
+      background: #FFFFFF;
+      border-color: var(--primary);
+      box-shadow: 0 2px 8px rgba(47, 62, 78, 0.06);
+    }
+
+    .seat-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .seat-name-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.88rem;
+      font-weight: 700;
+    }
+
+    .seat-swatch {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .seat-progress {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    /* 獨立分開的「真人」「電腦」兩顆按鈕 */
+    .role-btn-group {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+
+    .role-choice-btn {
+      border: 1px solid #C6D3DF;
+      background: #FAFBFD;
+      color: var(--text-muted);
+      font-size: 0.78rem;
+      font-weight: 600;
+      padding: 5px 6px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
+      text-align: center;
+    }
+
+    .role-choice-btn.active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #FFFFFF;
+    }
+
+    .role-choice-btn:hover:not(:disabled):not(.active) {
+      background: #E1E8EF;
+      color: var(--text-main);
+    }
+
+    .role-choice-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    /* =========================================
+       回合與操作提示狀態列
+       ========================================= */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #EBF0F5;
+      padding: 9px 14px;
+      border-radius: 12px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      line-height: 1.45;
+      gap: 8px;
+    }
+
+    .turn-indicator {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .turn-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #C47A78;
+      transition: background-color 0.2s ease;
+      flex-shrink: 0;
+    }
+
+    /* =========================================
+       六角星跳棋盤容器（穩定比例不跳動）
+       ========================================= */
+    .board-wrapper {
+      width: 100%;
+      background: var(--board-bg);
+      border-radius: 16px;
+      padding: 8px;
+      border: 2px solid var(--board-border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .board-svg {
+      width: 100%;
+      max-width: 470px;
+      height: auto;
+      aspect-ratio: 1 / 1.06;
+      display: block;
+      touch-action: manipulation;
+    }
+
+    .board-node {
+      cursor: pointer;
+    }
+
+    @keyframes pulseHint {
+      0%, 100% {
+        opacity: 0.9;
+      }
+      50% {
+        opacity: 0.45;
+      }
+    }
+
+    .hint-pulse {
+      animation: pulseHint 1.3s ease-in-out infinite;
+    }
+
+    /* =========================================
+       底部控制按鈕列
+       ========================================= */
+    .controls {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+    }
+
+    .btn {
+      min-height: 44px;
+      border: none;
+      border-radius: 12px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background-color 0.2s ease, opacity 0.2s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-secondary {
+      background: #E1E8EF;
+      color: var(--text-main);
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      background: #D4DEE8;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #FFFFFF;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    /* =========================================
+       彈窗樣式（遊戲規則 & 勝負結算）
+       ========================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(30, 44, 58, 0.38);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      background: var(--bg-card);
+      width: 100%;
+      max-width: 340px;
+      border-radius: 20px;
+      padding: 22px 20px;
+      box-shadow: 0 14px 32px rgba(47, 62, 78, 0.16);
+      border: 1px solid #D5DFE8;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .modal-card h2 {
+      font-size: 1.15rem;
+      color: var(--text-main);
+      text-align: center;
+    }
+
+    .modal-body {
+      font-size: 0.92rem;
+      line-height: 1.65;
+      color: var(--text-muted);
+      max-height: 60dvh;
+      overflow-y: auto;
+    }
+
+    .modal-body ul {
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .result-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      padding: 2px 0;
+    }
+
+    .result-illustration {
+      width: 168px;
+      height: 112px;
+      border-radius: 16px;
+      background: #EBF0F5;
+      border: 1px solid #D5DFE8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .result-text {
+      text-align: center;
+      font-size: 1.3rem;
+      color: var(--text-main);
+      font-weight: 700;
+      letter-spacing: 0.05em;
+    }
+
+    @media (max-width: 480px) {
+      .app-container {
+        padding: 12px;
+        gap: 10px;
+      }
+      .title-group h1 {
+        font-size: 1.18rem;
+      }
+      .seg-btn {
+        padding: 5px 7px;
+        font-size: 0.78rem;
+      }
+      .header-start-btn {
+        padding: 7px 11px;
+        font-size: 0.82rem;
+      }
+      .header-reset-btn {
+        padding: 6px 9px;
+        font-size: 0.82rem;
+      }
+      .seats-bar {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <main class="app-container">
+    <!-- 頂部標題、重置、人數切換與開始遊戲按鈕 -->
+    <header class="header">
+      <div class="title-group">
+        <h1>跳棋</h1>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="header-reset-btn" id="resetSetupBtn">重置</button>
+        <div class="seg-group" role="group" aria-label="遊玩人數">
+          <button type="button" class="seg-btn active" data-players="2">2 人</button>
+          <button type="button" class="seg-btn" data-players="3">3 人</button>
+          <button type="button" class="seg-btn" data-players="4">4 人</button>
+        </div>
+        <button type="button" class="header-start-btn" id="startGameBtn">開始遊戲</button>
+      </div>
+    </header>
+
+    <!-- 各玩家席位（獨立分開的 真人 / 電腦 按鈕）與進營進度 -->
+    <section class="seats-bar" id="seatsBar" aria-label="玩家席位設定"></section>
+
+    <!-- 回合與設定提示狀態列 -->
+    <section class="status-bar" aria-live="polite">
+      <div class="turn-indicator">
+        <span class="turn-dot" id="turnDot"></span>
+        <span id="statusText">請先選好人數，再選擇每位玩家是「真人」或「電腦」，確認後按「開始遊戲」</span>
+      </div>
+    </section>
+
+    <!-- 中央六角星跳棋盤（維持原樣不變） -->
+    <section class="board-wrapper">
+      <svg class="board-svg" id="boardSvg" viewBox="0 0 500 530" aria-label="六角星跳棋盤"></svg>
+    </section>
+
+    <!-- 底部控制列：回到初始準備狀態與遊戲規則 -->
+    <footer class="controls">
+      <button type="button" class="btn btn-primary" id="restartMatchBtn">重新開始</button>
+      <button type="button" class="btn btn-secondary" id="rulesBtn">遊戲規則</button>
+    </footer>
+  </main>
+
+  <!-- 遊戲規則彈窗 -->
+  <div class="modal-backdrop" id="rulesModal" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
+    <div class="modal-card">
+      <h2 id="rulesTitle">跳棋遊戲規則</h2>
+      <div class="modal-body">
+        <ul>
+          <li><strong>開局準備</strong>：請先選好人數，再選擇每位玩家是「<strong>真人</strong>」或「<strong>電腦</strong>」，確認後按「<strong>開始遊戲</strong>」；想清除設定可按「<strong>重置</strong>」。</li>
+          <li><strong>重新開始</strong>：對局中或結束後按下方「<strong>重新開始</strong>」，會回到尚未選擇設定的初始準備畫面。</li>
+          <li><strong>勝利目標</strong>：每位玩家各有 10 顆棋子，最先將己方全部 10 顆棋子跳進<strong>正對面三角營地</strong>者獲勝。</li>
+          <li><strong>單步移動</strong>：每回合選擇一顆己方棋子，可向相鄰六個方向中任一<strong>空位</strong>走一步。</li>
+          <li><strong>搭橋連跳與路徑顯示</strong>：若相鄰格有棋子（不分顏色），且其正後方同一直線下一格為<strong>空位</strong>，即可跳過去；選棋時將游標移至落點可預覽路徑，跳躍過程中也會短暫顯示路徑。</li>
+          <li><strong>不吃子原則</strong>：棋子不會被吃掉；不能隔空跳躍，也不能一次連跨兩顆相連棋子。</li>
+        </ul>
+      </div>
+      <button type="button" class="btn btn-primary" id="closeRulesBtn">我知道了</button>
+    </div>
+  </div>
+
+  <!-- 勝負結算彈窗 -->
+  <div class="modal-backdrop" id="resultModal" role="dialog" aria-modal="true" aria-labelledby="resultText">
+    <div class="modal-card">
+      <div class="result-box">
+        <div class="result-illustration" id="resultIllustration" aria-hidden="true"></div>
+        <p class="result-text" id="resultText">紅方勝利</p>
+      </div>
+      <button type="button" class="btn btn-primary" id="playAgainBtn">再玩一次</button>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================
+       跳棋（v13：暖灰褐／深炭灰獨立路徑色系 + 短暫停留）
+       ========================================= */
+    (() => {
+      const SVG_NS = 'http://www.w3.org/2000/svg';
+
+      const AI_THINK_DELAY = 520;
+      const HOP_STEP_MS = 230;
+      const MOVE_PATH_HOLD_MS = 1400; // 移動完成後路徑保留約 1.4 秒即清除
+      const RESULT_MODAL_DELAY = 420;
+
+      // 路徑與落點獨立色系（避開霧藍棋盤與紅/藍/綠/黃棋子）
+      const PATH_PREVIEW_COLOR = '#9E7B6B';   // 預覽：暖陶土灰褐
+      const PATH_ACTIVE_COLOR = '#3E3835';    // 實際移動：深炭暖灰
+      const PATH_HINT_JUMP_FILL = 'rgba(158, 123, 107, 0.22)';
+
+      const DIRS = [
+        [1, 0], [-1, 0],
+        [0, 1], [0, -1],
+        [1, -1], [-1, 1]
+      ];
+
+      const CAMP_PREDICATES = {
+        0: (c) => c.r >= 5,
+        1: (c) => c.q >= 5,
+        2: (c) => c.s <= -5,
+        3: (c) => c.r <= -5,
+        4: (c) => c.q <= -5,
+        5: (c) => c.s >= 5
+      };
+
+      // 莫蘭迪色系棋子：紅、藍、綠、黃
+      const PLAYER_CONFIGS = {
+        2: [
+          { id: 'red',  label: '紅方', startCamp: 0, targetCamp: 3, fill: '#C47A78', stroke: '#9C5B59', campTint: '#F2EAEB', campStroke: '#9D8387', defaultIsAi: false },
+          { id: 'blue', label: '藍方', startCamp: 3, targetCamp: 0, fill: '#6B88A1', stroke: '#4D677E', campTint: '#E9EEF4', campStroke: '#7D95AC', defaultIsAi: true }
+        ],
+        3: [
+          { id: 'red',    label: '紅方', startCamp: 0, targetCamp: 3, fill: '#C47A78', stroke: '#9C5B59', campTint: '#F2EAEB', campStroke: '#9D8387', defaultIsAi: false },
+          { id: 'green',  label: '綠方', startCamp: 2, targetCamp: 5, fill: '#7B9B8C', stroke: '#5B786B', campTint: '#E9F0ED', campStroke: '#7D9C90', defaultIsAi: true },
+          { id: 'yellow', label: '黃方', startCamp: 4, targetCamp: 1, fill: '#CBB078', stroke: '#A38A57', campTint: '#F4EFE4', campStroke: '#B09F7A', defaultIsAi: true }
+        ],
+        4: [
+          { id: 'red',    label: '紅方', startCamp: 0, targetCamp: 3, fill: '#C47A78', stroke: '#9C5B59', campTint: '#F2EAEB', campStroke: '#9D8387', defaultIsAi: false },
+          { id: 'yellow', label: '黃方', startCamp: 1, targetCamp: 4, fill: '#CBB078', stroke: '#A38A57', campTint: '#F4EFE4', campStroke: '#B09F7A', defaultIsAi: true },
+          { id: 'blue',   label: '藍方', startCamp: 3, targetCamp: 0, fill: '#6B88A1', stroke: '#4D677E', campTint: '#E9EEF4', campStroke: '#7D95AC', defaultIsAi: true },
+          { id: 'green',  label: '綠方', startCamp: 4, targetCamp: 1, fill: '#7B9B8C', stroke: '#5B786B', campTint: '#E9F0ED', campStroke: '#7D9C90', defaultIsAi: true }
+        ]
+      };
+
+      function getCelebrateArt(accentColor = '#5B768E') {
+        return `
+          <svg width="168" height="112" viewBox="0 0 168 112" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="34" cy="28" r="4" fill="#8FA8BE" />
+            <circle cx="134" cy="26" r="4.5" fill="#8FA8BE" />
+            <path d="M24 66L31 58L38 66" stroke="${accentColor}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M130 66L137 58L144 66" stroke="${accentColor}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M54 34L57 26L60 34L68 37L60 40L57 48L54 40L46 37L54 34Z" fill="${accentColor}" opacity="0.85" />
+            <path d="M112 30L114.5 24L117 30L123 32.5L117 35L114.5 41L112 35L106 32.5L112 30Z" fill="#7D95AC" />
+            <circle cx="84" cy="58" r="26" fill="#FAFBFD" stroke="${accentColor}" stroke-width="2.5" />
+            <circle cx="75" cy="54" r="2.4" fill="#2F3E4E" />
+            <circle cx="93" cy="54" r="2.4" fill="#2F3E4E" />
+            <path d="M75 64C78 69 90 69 93 64" stroke="${accentColor}" stroke-width="2.6" stroke-linecap="round" />
+            <rect x="64" y="90" width="40" height="6" rx="3" fill="#B8C8D6" />
+          </svg>
+        `;
+      }
+
+      const ART_LOSE = `
+        <svg width="168" height="112" viewBox="0 0 168 112" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M36 34C32 34 29 37 29 41C29 44.5 32 47 36 47H54C57 47 59 45 59 42C59 39.3 57 37.3 54.5 37.1C53.5 33.6 50.2 31 46.2 31C43.5 31 41.1 32.2 39.5 34.1C38.4 34 37.2 34 36 34Z" fill="#C6D3DF" />
+          <path d="M114 30C111 30 108.5 32.2 108.5 35C108.5 37.5 110.5 39.5 113 39.5H131C133.5 39.5 135.5 37.5 135.5 35C135.5 32.7 133.8 30.8 131.6 30.5C130.6 27.6 127.8 25.5 124.5 25.5C121.8 25.5 119.4 26.9 118 29C116.7 29.6 115.4 30 114 30Z" fill="#C6D3DF" />
+          <line x1="122" y1="45" x2="120" y2="53" stroke="#7D95AC" stroke-width="2" stroke-linecap="round" />
+          <circle cx="84" cy="60" r="26" fill="#FAFBFD" stroke="#7D95AC" stroke-width="2.5" />
+          <circle cx="75" cy="56" r="2.3" fill="#2F3E4E" />
+          <circle cx="93" cy="56" r="2.3" fill="#2F3E4E" />
+          <path d="M76 69C80 64.5 88 64.5 92 69" stroke="#7D95AC" stroke-width="2.5" stroke-linecap="round" />
+        </svg>
+      `;
+
+      const cells = new Map();
+      const cellList = [];
+      const campKeysMap = { 0: [], 1: [], 2: [], 3: [], 4: [], 5: [] };
+
+      function keyOf(q, r) {
+        return `${q},${r}`;
+      }
+
+      for (let q = -8; q <= 8; q++) {
+        for (let r = -8; r <= 8; r++) {
+          const s = -q - r;
+          const inTriangleA = q <= 4 && r <= 4 && s <= 4;
+          const inTriangleB = q >= -4 && r >= -4 && s >= -4;
+          if (!inTriangleA && !inTriangleB) continue;
+
+          const x = 250 + (q + r * 0.5) * 28.5;
+          const y = 265 + (r * 0.8660254) * 28.5;
+          const k = keyOf(q, r);
+
+          let campIdx = null;
+          for (let idx = 0; idx < 6; idx++) {
+            if (CAMP_PREDICATES[idx]({ q, r, s })) {
+              campIdx = idx;
+              campKeysMap[idx].push(k);
+              break;
+            }
+          }
+
+          const node = { key: k, q, r, s, x, y, campIdx };
+          cells.set(k, node);
+          cellList.push(node);
+        }
+      }
+
+      let playerCount = 2;
+      let seats = [];
+      let pieces = new Map();
+      let phase = 'setup';
+      let currentTurnIdx = 0;
+      let selectedKey = null;
+      let reachableMap = new Map();
+      let hoverPath = [];
+      let activeMovePath = [];
+      let isMovingPiece = false;
+      let isAnimating = false;
+      let winnerSeat = null;
+      let aiTimer = null;
+      let pathFadeTimer = null;
+      let animTimers = [];
+
+      const nodeSvgMap = new Map();
+      let pathGlowLineEl = null;
+      let pathLineEl = null;
+      let pathDotsGroup = null;
+
+      const playerCountBtns = document.querySelectorAll('.seg-btn[data-players]');
+      const seatsBar = document.getElementById('seatsBar');
+      const statusText = document.getElementById('statusText');
+      const turnDot = document.getElementById('turnDot');
+      const boardSvg = document.getElementById('boardSvg');
+      const startGameBtn = document.getElementById('startGameBtn');
+      const resetSetupBtn = document.getElementById('resetSetupBtn');
+      const restartMatchBtn = document.getElementById('restartMatchBtn');
+      const rulesBtn = document.getElementById('rulesBtn');
+      const rulesModal = document.getElementById('rulesModal');
+      const closeRulesBtn = document.getElementById('closeRulesBtn');
+      const resultModal = document.getElementById('resultModal');
+      const resultIllustration = document.getElementById('resultIllustration');
+      const resultText = document.getElementById('resultText');
+      const playAgainBtn = document.getElementById('playAgainBtn');
+
+      function clearPathFadeTimer() {
+        if (pathFadeTimer) clearTimeout(pathFadeTimer);
+        pathFadeTimer = null;
+      }
+
+      function clearAllTimers() {
+        if (aiTimer) clearTimeout(aiTimer);
+        aiTimer = null;
+        clearPathFadeTimer();
+        for (const t of animTimers) clearTimeout(t);
+        animTimers = [];
+      }
+
+      function getSeatById(id) {
+        return seats.find(s => s.id === id) || null;
+      }
+
+      function getTargetCampCenter(targetCampIdx) {
+        const list = campKeysMap[targetCampIdx] || [];
+        let sx = 0;
+        let sy = 0;
+        for (const k of list) {
+          const c = cells.get(k);
+          sx += c.x;
+          sy += c.y;
+        }
+        return list.length > 0 ? { x: sx / list.length, y: sy / list.length } : { x: 250, y: 265 };
+      }
+
+      function countCampEntered(seat, stateMap = pieces) {
+        const targetKeys = campKeysMap[seat.targetCamp] || [];
+        let count = 0;
+        for (const k of targetKeys) {
+          if (stateMap.get(k) === seat.id) count++;
+        }
+        return count;
+      }
+
+      function buildBoardSvg() {
+        boardSvg.innerHTML = '';
+        nodeSvgMap.clear();
+
+        const linesGroup = document.createElementNS(SVG_NS, 'g');
+        const linkDirs = [[1, 0], [0, 1], [1, -1]];
+        for (const cell of cellList) {
+          for (const [dq, dr] of linkDirs) {
+            const neighbor = cells.get(keyOf(cell.q + dq, cell.r + dr));
+            if (!neighbor) continue;
+            const line = document.createElementNS(SVG_NS, 'line');
+            line.setAttribute('x1', cell.x.toFixed(1));
+            line.setAttribute('y1', cell.y.toFixed(1));
+            line.setAttribute('x2', neighbor.x.toFixed(1));
+            line.setAttribute('y2', neighbor.y.toFixed(1));
+            line.setAttribute('stroke', '#B5C5D4');
+            line.setAttribute('stroke-width', '1.6');
+            linesGroup.appendChild(line);
+          }
+        }
+        boardSvg.appendChild(linesGroup);
+
+        // 底層白色光暈底軌
+        pathGlowLineEl = document.createElementNS(SVG_NS, 'polyline');
+        pathGlowLineEl.setAttribute('fill', 'none');
+        pathGlowLineEl.setAttribute('stroke', '#FFFFFF');
+        pathGlowLineEl.setAttribute('stroke-width', '8.5');
+        pathGlowLineEl.setAttribute('stroke-linecap', 'round');
+        pathGlowLineEl.setAttribute('stroke-linejoin', 'round');
+        pathGlowLineEl.setAttribute('opacity', '0');
+        boardSvg.appendChild(pathGlowLineEl);
+
+        // 主路徑線條（獨立暖灰褐／深炭灰，與棋盤、棋子完全錯開）
+        pathLineEl = document.createElementNS(SVG_NS, 'polyline');
+        pathLineEl.setAttribute('fill', 'none');
+        pathLineEl.setAttribute('stroke', PATH_ACTIVE_COLOR);
+        pathLineEl.setAttribute('stroke-width', '4.2');
+        pathLineEl.setAttribute('stroke-linecap', 'round');
+        pathLineEl.setAttribute('stroke-linejoin', 'round');
+        pathLineEl.setAttribute('opacity', '0');
+        boardSvg.appendChild(pathLineEl);
+
+        pathDotsGroup = document.createElementNS(SVG_NS, 'g');
+        boardSvg.appendChild(pathDotsGroup);
+
+        const nodesGroup = document.createElementNS(SVG_NS, 'g');
+        for (const cell of cellList) {
+          const g = document.createElementNS(SVG_NS, 'g');
+          g.setAttribute('class', 'board-node');
+          g.setAttribute('transform', `translate(${cell.x.toFixed(1)}, ${cell.y.toFixed(1)})`);
+
+          const hole = document.createElementNS(SVG_NS, 'circle');
+          hole.setAttribute('r', '10.5');
+          hole.setAttribute('fill', '#FAFBFD');
+          hole.setAttribute('stroke', '#8A9FB4');
+          hole.setAttribute('stroke-width', '1.5');
+
+          const selectRing = document.createElementNS(SVG_NS, 'circle');
+          selectRing.setAttribute('r', '13.5');
+          selectRing.setAttribute('fill', 'none');
+          selectRing.setAttribute('stroke', PATH_PREVIEW_COLOR);
+          selectRing.setAttribute('stroke-width', '2.8');
+          selectRing.setAttribute('opacity', '0');
+
+          const pieceCircle = document.createElementNS(SVG_NS, 'circle');
+          pieceCircle.setAttribute('r', '11');
+          pieceCircle.setAttribute('opacity', '0');
+
+          const hintCircle = document.createElementNS(SVG_NS, 'circle');
+          hintCircle.setAttribute('r', '6');
+          hintCircle.setAttribute('opacity', '0');
+
+          const hitArea = document.createElementNS(SVG_NS, 'circle');
+          hitArea.setAttribute('r', '14.5');
+          hitArea.setAttribute('fill', 'transparent');
+
+          g.appendChild(hole);
+          g.appendChild(selectRing);
+          g.appendChild(pieceCircle);
+          g.appendChild(hintCircle);
+          g.appendChild(hitArea);
+
+          g.addEventListener('click', () => handleNodeClick(cell.key));
+          g.addEventListener('mouseenter', () => handleNodeHover(cell.key));
+          g.addEventListener('mouseleave', () => handleNodeLeave(cell.key));
+          nodesGroup.appendChild(g);
+
+          nodeSvgMap.set(cell.key, { hole, selectRing, pieceCircle, hintCircle });
+        }
+        boardSvg.appendChild(nodesGroup);
+      }
+
+      function applyCampColors() {
+        const campOwnerMap = new Map();
+        for (const s of seats) {
+          campOwnerMap.set(s.startCamp, s);
+        }
+
+        for (const cell of cellList) {
+          const { hole } = nodeSvgMap.get(cell.key);
+          const ownerSeat = cell.campIdx !== null ? campOwnerMap.get(cell.campIdx) : null;
+          if (ownerSeat) {
+            hole.setAttribute('fill', ownerSeat.campTint);
+            hole.setAttribute('stroke', ownerSeat.campStroke);
+          } else {
+            hole.setAttribute('fill', '#FAFBFD');
+            hole.setAttribute('stroke', '#8A9FB4');
+          }
+        }
+      }
+
+      function computeReachableMoves(startKey, stateMap = pieces) {
+        const result = new Map();
+        const startCell = cells.get(startKey);
+        if (!startCell) return result;
+
+        for (const [dq, dr] of DIRS) {
+          const nk = keyOf(startCell.q + dq, startCell.r + dr);
+          if (cells.has(nk) && !stateMap.has(nk)) {
+            result.set(nk, { path: [startKey, nk], isJump: false });
+          }
+        }
+
+        const queue = [{ key: startKey, path: [startKey] }];
+        const visitedJumps = new Set([startKey]);
+
+        while (queue.length > 0) {
+          const { key: curKey, path } = queue.shift();
+          const curCell = cells.get(curKey);
+
+          for (const [dq, dr] of DIRS) {
+            const midKey = keyOf(curCell.q + dq, curCell.r + dr);
+            const landKey = keyOf(curCell.q + dq * 2, curCell.r + dr * 2);
+
+            if (!cells.has(midKey) || !cells.has(landKey)) continue;
+            const midOccupied = midKey !== startKey && stateMap.has(midKey);
+            const landEmpty = landKey === startKey || !stateMap.has(landKey);
+
+            if (midOccupied && landEmpty && !visitedJumps.has(landKey)) {
+              visitedJumps.add(landKey);
+              const nextPath = [...path, landKey];
+              result.set(landKey, { path: nextPath, isJump: true });
+              queue.push({ key: landKey, path: nextPath });
+            }
+          }
+        }
+
+        return result;
+      }
+
+      function resetToInitialSetup() {
+        playerCount = 2;
+        playerCountBtns.forEach(b => b.classList.toggle('active', Number(b.dataset.players) === playerCount));
+        prepareSetup(true);
+      }
+
+      function prepareSetup(resetRoles = false) {
+        clearAllTimers();
+        const baseList = PLAYER_CONFIGS[playerCount];
+
+        if (!resetRoles && seats.length === baseList.length) {
+          seats = baseList.map((cfg, idx) => ({
+            ...cfg,
+            isAi: seats[idx] ? seats[idx].isAi : cfg.defaultIsAi
+          }));
+        } else {
+          seats = baseList.map(cfg => ({
+            ...cfg,
+            isAi: cfg.defaultIsAi
+          }));
+        }
+
+        pieces = new Map();
+        for (const s of seats) {
+          const startKeys = campKeysMap[s.startCamp] || [];
+          for (const k of startKeys) {
+            pieces.set(k, s.id);
+          }
+        }
+
+        phase = 'setup';
+        currentTurnIdx = 0;
+        selectedKey = null;
+        reachableMap = new Map();
+        hoverPath = [];
+        activeMovePath = [];
+        isMovingPiece = false;
+        isAnimating = false;
+        winnerSeat = null;
+        resultModal.classList.remove('open');
+
+        applyCampColors();
+        updateControlLockState();
+        renderSeatsBar();
+        updateStatusUI();
+        renderBoard();
+      }
+
+      function startMatch() {
+        clearAllTimers();
+        pieces = new Map();
+        for (const s of seats) {
+          const startKeys = campKeysMap[s.startCamp] || [];
+          for (const k of startKeys) {
+            pieces.set(k, s.id);
+          }
+        }
+
+        phase = 'playing';
+        currentTurnIdx = 0;
+        selectedKey = null;
+        reachableMap = new Map();
+        hoverPath = [];
+        activeMovePath = [];
+        isMovingPiece = false;
+        isAnimating = false;
+        winnerSeat = null;
+        resultModal.classList.remove('open');
+
+        updateControlLockState();
+        renderSeatsBar();
+        updateStatusUI();
+        renderBoard();
+        scheduleAiIfNeeded();
+      }
+
+      function updateControlLockState() {
+        const isSetup = phase === 'setup';
+        playerCountBtns.forEach(btn => {
+          btn.disabled = !isSetup;
+        });
+        startGameBtn.disabled = !isSetup;
+        resetSetupBtn.disabled = !isSetup;
+      }
+
+      function showWinResult(winSeat) {
+        phase = 'gameover';
+        winnerSeat = winSeat;
+        updateControlLockState();
+        renderSeatsBar();
+
+        const humanCount = seats.filter(s => !s.isAi).length;
+        resultText.style.color = winSeat.fill;
+
+        if (humanCount === 1 && !winSeat.isAi) {
+          resultIllustration.innerHTML = getCelebrateArt(winSeat.fill);
+          resultText.textContent = '你贏了';
+        } else if (humanCount === 1 && winSeat.isAi) {
+          resultIllustration.innerHTML = ART_LOSE;
+          resultText.textContent = '你輸了';
+        } else {
+          resultIllustration.innerHTML = getCelebrateArt(winSeat.fill);
+          resultText.textContent = `${winSeat.label}勝利`;
+        }
+
+        updateStatusUI();
+        const t = setTimeout(() => resultModal.classList.add('open'), RESULT_MODAL_DELAY);
+        animTimers.push(t);
+      }
+
+      function executeMoveAlongPath(path) {
+        if (!path || path.length < 2) return;
+        const moverId = pieces.get(path[0]);
+        if (!moverId) return;
+
+        clearPathFadeTimer();
+        selectedKey = null;
+        reachableMap = new Map();
+        hoverPath = [];
+        activeMovePath = [...path];
+        isMovingPiece = true;
+        isAnimating = true;
+
+        let stepIdx = 0;
+
+        function advanceStep() {
+          const fromK = path[stepIdx];
+          const toK = path[stepIdx + 1];
+          pieces.delete(fromK);
+          pieces.set(toK, moverId);
+          renderBoard();
+
+          stepIdx++;
+          if (stepIdx < path.length - 1) {
+            const t = setTimeout(advanceStep, HOP_STEP_MS);
+            animTimers.push(t);
+          } else {
+            isMovingPiece = false;
+            isAnimating = false;
+            renderBoard();
+
+            pathFadeTimer = setTimeout(() => {
+              activeMovePath = [];
+              pathFadeTimer = null;
+              renderBoard();
+            }, MOVE_PATH_HOLD_MS);
+
+            finishTurn();
+          }
+        }
+
+        advanceStep();
+      }
+
+      function finishTurn() {
+        renderSeatsBar();
+        renderBoard();
+
+        const activeSeat = seats[currentTurnIdx];
+        if (activeSeat && countCampEntered(activeSeat) === 10) {
+          showWinResult(activeSeat);
+          return;
+        }
+
+        currentTurnIdx = (currentTurnIdx + 1) % seats.length;
+        renderSeatsBar();
+        updateStatusUI();
+        scheduleAiIfNeeded();
+      }
+
+      function scheduleAiIfNeeded() {
+        if (phase !== 'playing' || isAnimating) return;
+        const nextSeat = seats[currentTurnIdx];
+        if (nextSeat && nextSeat.isAi) {
+          aiTimer = setTimeout(() => performAiTurn(nextSeat), AI_THINK_DELAY);
+        }
+      }
+
+      function performAiTurn(seat) {
+        if (phase !== 'playing' || !seat.isAi || seats[currentTurnIdx].id !== seat.id) return;
+
+        const targetCenter = getTargetCampCenter(seat.targetCamp);
+        const targetPredicate = CAMP_PREDICATES[seat.targetCamp];
+
+        function evaluateState(stateMap) {
+          let score = 0;
+          let entered = 0;
+          for (const [k, pid] of stateMap.entries()) {
+            if (pid !== seat.id) continue;
+            const c = cells.get(k);
+            const distToGoal = Math.hypot(c.x - targetCenter.x, c.y - targetCenter.y);
+            score -= distToGoal * 0.45;
+            if (targetPredicate(c)) {
+              entered++;
+              score += 36;
+            }
+          }
+          if (entered === 10) score += 10000;
+          return score;
+        }
+
+        const baseScore = evaluateState(pieces);
+        let bestScore = -Infinity;
+        let bestPaths = [];
+
+        for (const [k, pid] of pieces.entries()) {
+          if (pid !== seat.id) continue;
+          const moves = computeReachableMoves(k, pieces);
+          const fromCell = cells.get(k);
+          const wasInTarget = targetPredicate(fromCell);
+
+          for (const [toK, info] of moves.entries()) {
+            const sim = new Map(pieces);
+            sim.delete(k);
+            sim.set(toK, seat.id);
+
+            let sScore = evaluateState(sim) - baseScore;
+            const toCell = cells.get(toK);
+
+            if (wasInTarget && !targetPredicate(toCell)) {
+              sScore -= 45;
+            }
+
+            if (sScore > bestScore + 0.01) {
+              bestScore = sScore;
+              bestPaths = [info.path];
+            } else if (Math.abs(sScore - bestScore) <= 0.01) {
+              bestPaths.push(info.path);
+            }
+          }
+        }
+
+        if (bestPaths.length > 0) {
+          const chosen = bestPaths[Math.floor(Math.random() * bestPaths.length)];
+          executeMoveAlongPath(chosen);
+        } else {
+          currentTurnIdx = (currentTurnIdx + 1) % seats.length;
+          renderSeatsBar();
+          updateStatusUI();
+          scheduleAiIfNeeded();
+        }
+      }
+
+      function handleNodeHover(key) {
+        if (phase !== 'playing' || isAnimating || !selectedKey) return;
+        const opt = reachableMap.get(key);
+        if (opt) {
+          hoverPath = opt.path;
+          renderBoard();
+        }
+      }
+
+      function handleNodeLeave(key) {
+        if (!hoverPath.length) return;
+        if (hoverPath[hoverPath.length - 1] === key) {
+          hoverPath = [];
+          renderBoard();
+        }
+      }
+
+      function handleNodeClick(key) {
+        if (phase !== 'playing' || isAnimating) return;
+        const turnSeat = seats[currentTurnIdx];
+        if (!turnSeat || turnSeat.isAi) return;
+
+        if (selectedKey && reachableMap.has(key)) {
+          const moveInfo = reachableMap.get(key);
+          executeMoveAlongPath(moveInfo.path);
+          return;
+        }
+
+        if (pieces.get(key) === turnSeat.id) {
+          hoverPath = [];
+          if (selectedKey === key) {
+            selectedKey = null;
+            reachableMap = new Map();
+          } else {
+            selectedKey = key;
+            reachableMap = computeReachableMoves(key, pieces);
+          }
+          renderBoard();
+          return;
+        }
+
+        if (selectedKey) {
+          selectedKey = null;
+          reachableMap = new Map();
+          hoverPath = [];
+          renderBoard();
+        }
+      }
+
+      function setSeatRole(seatIdx, isAiValue) {
+        if (phase !== 'setup') return;
+        const seat = seats[seatIdx];
+        if (!seat || seat.isAi === isAiValue) return;
+        seat.isAi = isAiValue;
+        renderSeatsBar();
+      }
+
+      function renderSeatsBar() {
+        const isSetup = phase === 'setup';
+        seatsBar.innerHTML = '';
+        seats.forEach((s, idx) => {
+          const card = document.createElement('div');
+          card.className = `seat-card${phase === 'playing' && idx === currentTurnIdx ? ' active-turn' : ''}`;
+
+          const top = document.createElement('div');
+          top.className = 'seat-top';
+
+          const nameWrap = document.createElement('div');
+          nameWrap.className = 'seat-name-wrap';
+
+          const swatch = document.createElement('span');
+          swatch.className = 'seat-swatch';
+          swatch.style.backgroundColor = s.fill;
+
+          const nameLabel = document.createElement('span');
+          nameLabel.textContent = s.label;
+
+          nameWrap.appendChild(swatch);
+          nameWrap.appendChild(nameLabel);
+
+          const prog = document.createElement('span');
+          prog.className = 'seat-progress';
+          prog.textContent = `${countCampEntered(s)}/10`;
+
+          top.appendChild(nameWrap);
+          top.appendChild(prog);
+
+          const roleGroup = document.createElement('div');
+          roleGroup.className = 'role-btn-group';
+
+          const humanBtn = document.createElement('button');
+          humanBtn.type = 'button';
+          humanBtn.className = `role-choice-btn${!s.isAi ? ' active' : ''}`;
+          humanBtn.textContent = '真人';
+          humanBtn.disabled = !isSetup;
+          humanBtn.addEventListener('click', () => setSeatRole(idx, false));
+
+          const aiBtn = document.createElement('button');
+          aiBtn.type = 'button';
+          aiBtn.className = `role-choice-btn${s.isAi ? ' active' : ''}`;
+          aiBtn.textContent = '電腦';
+          aiBtn.disabled = !isSetup;
+          aiBtn.addEventListener('click', () => setSeatRole(idx, true));
+
+          roleGroup.appendChild(humanBtn);
+          roleGroup.appendChild(aiBtn);
+
+          card.appendChild(top);
+          card.appendChild(roleGroup);
+          seatsBar.appendChild(card);
+        });
+      }
+
+      function updateStatusUI() {
+        if (phase === 'setup') {
+          const firstSeat = seats[0];
+          turnDot.style.backgroundColor = firstSeat ? firstSeat.fill : '#5B768E';
+          statusText.textContent = '請先選好人數，再選擇每位玩家是「真人」或「電腦」，確認後按「開始遊戲」';
+          return;
+        }
+
+        if (phase === 'gameover' && winnerSeat) {
+          turnDot.style.backgroundColor = winnerSeat.fill;
+          statusText.textContent = `對局結束・${winnerSeat.label}獲勝`;
+          return;
+        }
+
+        const turnSeat = seats[currentTurnIdx];
+        if (!turnSeat) return;
+
+        turnDot.style.backgroundColor = turnSeat.fill;
+        if (turnSeat.isAi) {
+          statusText.textContent = `${turnSeat.label}（電腦）思考中...`;
+        } else {
+          statusText.textContent = `輪到 ${turnSeat.label}（真人）`;
+        }
+      }
+
+      // 路徑線條使用獨立暖灰褐／深炭灰，與棋盤霧藍及紅藍綠黃棋子完全錯開
+      function renderPathOverlay(pathToDraw, isPreview) {
+        pathDotsGroup.innerHTML = '';
+
+        if (!pathToDraw || pathToDraw.length < 2) {
+          pathGlowLineEl.setAttribute('opacity', '0');
+          pathLineEl.setAttribute('opacity', '0');
+          return;
+        }
+
+        const pts = pathToDraw
+          .map(k => cells.get(k))
+          .filter(Boolean)
+          .map(c => `${c.x.toFixed(1)},${c.y.toFixed(1)}`)
+          .join(' ');
+
+        const lineColor = isPreview ? PATH_PREVIEW_COLOR : PATH_ACTIVE_COLOR;
+
+        pathGlowLineEl.setAttribute('points', pts);
+        pathGlowLineEl.setAttribute('opacity', isPreview ? '0.78' : '0.9');
+
+        pathLineEl.setAttribute('points', pts);
+        pathLineEl.setAttribute('stroke', lineColor);
+        pathLineEl.setAttribute('stroke-width', isPreview ? '3.8' : '4.4');
+        pathLineEl.setAttribute('stroke-dasharray', isPreview ? '7 5' : 'none');
+        pathLineEl.setAttribute('opacity', '0.95');
+
+        const lastIdx = pathToDraw.length - 1;
+        pathToDraw.forEach((k, idx) => {
+          const cell = cells.get(k);
+          if (!cell) return;
+
+          const isStart = idx === 0;
+          const isEnd = idx === lastIdx;
+
+          if (isEnd) {
+            const halo = document.createElementNS(SVG_NS, 'circle');
+            halo.setAttribute('cx', cell.x.toFixed(1));
+            halo.setAttribute('cy', cell.y.toFixed(1));
+            halo.setAttribute('r', '10.5');
+            halo.setAttribute('fill', 'none');
+            halo.setAttribute('stroke', lineColor);
+            halo.setAttribute('stroke-width', '2.4');
+            halo.setAttribute('opacity', '0.85');
+            pathDotsGroup.appendChild(halo);
+          }
+
+          const marker = document.createElementNS(SVG_NS, 'circle');
+          marker.setAttribute('cx', cell.x.toFixed(1));
+          marker.setAttribute('cy', cell.y.toFixed(1));
+          marker.setAttribute('r', isStart ? '5' : (isEnd ? '7.2' : '6.4'));
+          marker.setAttribute('fill', isStart ? '#FFFFFF' : lineColor);
+          marker.setAttribute('stroke', isStart ? lineColor : '#FFFFFF');
+          marker.setAttribute('stroke-width', '2.2');
+          marker.setAttribute('opacity', '1');
+          pathDotsGroup.appendChild(marker);
+        });
+      }
+
+      function renderBoard() {
+        if (activeMovePath.length >= 2) {
+          renderPathOverlay(activeMovePath, false);
+        } else if (hoverPath.length >= 2) {
+          renderPathOverlay(hoverPath, true);
+        } else {
+          renderPathOverlay([], true);
+        }
+
+        const lastDestKey = !isMovingPiece && activeMovePath.length > 0
+          ? activeMovePath[activeMovePath.length - 1]
+          : null;
+
+        for (const cell of cellList) {
+          const { hole, selectRing, pieceCircle, hintCircle } = nodeSvgMap.get(cell.key);
+          const occupantId = pieces.get(cell.key);
+          const isSelected = selectedKey === cell.key;
+          const moveOption = reachableMap.get(cell.key);
+
+          if (cell.key === lastDestKey && occupantId) {
+            hole.setAttribute('stroke-width', '2.5');
+          } else {
+            hole.setAttribute('stroke-width', '1.5');
+          }
+
+          selectRing.setAttribute('opacity', isSelected ? '1' : '0');
+
+          const ownerSeat = occupantId ? getSeatById(occupantId) : null;
+          if (ownerSeat) {
+            pieceCircle.setAttribute('fill', ownerSeat.fill);
+            pieceCircle.setAttribute('stroke', ownerSeat.stroke);
+            pieceCircle.setAttribute('stroke-width', '1.8');
+            pieceCircle.setAttribute('opacity', '1');
+          } else {
+            pieceCircle.setAttribute('opacity', '0');
+          }
+
+          if (moveOption) {
+            hintCircle.setAttribute('opacity', '1');
+            hintCircle.setAttribute('class', 'hint-pulse');
+            if (moveOption.isJump) {
+              hintCircle.setAttribute('r', '7.2');
+              hintCircle.setAttribute('fill', PATH_HINT_JUMP_FILL);
+              hintCircle.setAttribute('stroke', PATH_PREVIEW_COLOR);
+              hintCircle.setAttribute('stroke-width', '2');
+            } else {
+              hintCircle.setAttribute('r', '5.2');
+              hintCircle.setAttribute('fill', PATH_PREVIEW_COLOR);
+              hintCircle.setAttribute('stroke', 'none');
+            }
+          } else {
+            hintCircle.setAttribute('opacity', '0');
+            hintCircle.removeAttribute('class');
+          }
+        }
+      }
+
+      playerCountBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (phase !== 'setup') return;
+          const nextCount = Number(btn.dataset.players);
+          if (nextCount === playerCount) return;
+          playerCount = nextCount;
+          playerCountBtns.forEach(b => b.classList.toggle('active', Number(b.dataset.players) === playerCount));
+          prepareSetup(true);
+        });
+      });
+
+      startGameBtn.addEventListener('click', () => {
+        if (phase === 'setup') {
+          startMatch();
+        }
+      });
+
+      resetSetupBtn.addEventListener('click', () => {
+        if (phase === 'setup') {
+          resetToInitialSetup();
+        }
+      });
+
+      restartMatchBtn.addEventListener('click', () => {
+        resetToInitialSetup();
+      });
+
+      playAgainBtn.addEventListener('click', () => {
+        resetToInitialSetup();
+      });
+
+      rulesBtn.addEventListener('click', () => rulesModal.classList.add('open'));
+      closeRulesBtn.addEventListener('click', () => rulesModal.classList.remove('open'));
+      rulesModal.addEventListener('click', (e) => {
+        if (e.target === rulesModal) rulesModal.classList.remove('open');
+      });
+      resultModal.addEventListener('click', (e) => {
+        if (e.target === resultModal) resultModal.classList.remove('open');
+      });
+
+      buildBoardSvg();
+      resetToInitialSetup();
+    })();
+  </script>
+</body>
+</html>
